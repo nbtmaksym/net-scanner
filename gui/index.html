@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Network Scanner</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --accent: #00ff88;
+    --accent-dim: #00cc6a;
+    --danger: #ff4444;
+    --warn: #ffaa00;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --open: #00ff88;
+    --closed: #ff4444;
+    --font-mono: 'Consolas', 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface);
+  }
+  .logo {
+    color: var(--accent);
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 2px;
+  }
+  .logo span { color: var(--text-dim); font-weight: normal; }
+  .badge {
+    background: #00ff881a;
+    color: var(--accent);
+    border: 1px solid #00ff8833;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .local-ip {
+    margin-left: auto;
+    color: var(--text-dim);
+    font-size: 11px;
+  }
+  .local-ip b { color: var(--accent); }
+
+  /* LAYOUT */
+  .layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    height: calc(100vh - 53px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    padding: 20px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .section-label {
+    color: var(--text-dim);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .input-group { display: flex; flex-direction: column; gap: 6px; }
+  .input-group label { color: var(--text-dim); font-size: 11px; }
+  input[type=text], select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+  input[type=text]:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .tabs {
+    display: flex;
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .tab {
+    flex: 1;
+    padding: 6px;
+    text-align: center;
+    cursor: pointer;
+    border-radius: 4px;
+    color: var(--text-dim);
+    font-size: 11px;
+    transition: all 0.15s;
+    border: none;
+    background: none;
+    font-family: var(--font-mono);
+  }
+  .tab.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: bold;
+  }
+
+  .port-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .preset {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: var(--font-mono);
+  }
+  .preset:hover { border-color: var(--accent); color: var(--accent); }
+  .preset.active { background: #00ff881a; border-color: var(--accent); color: var(--accent); }
+
+  .btn {
+    padding: 10px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+    width: 100%;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-primary:hover { background: var(--accent-dim); }
+  .btn-primary:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
+  .btn-danger {
+    background: transparent;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+  }
+  .btn-danger:hover { background: #ff44441a; }
+
+  .progress-wrap { display: none; }
+  .progress-wrap.visible { display: block; }
+  .progress-bar-bg {
+    background: var(--surface2);
+    border-radius: 4px;
+    height: 6px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.2s;
+    border-radius: 4px;
+  }
+  .progress-text { color: var(--text-dim); font-size: 10px; text-align: center; }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat {
+    background: var(--surface);
+    padding: 10px 16px;
+    text-align: center;
+  }
+  .stat-val {
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--accent);
+  }
+  .stat-val.danger { color: var(--danger); }
+  .stat-label { font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+
+  /* MAIN PANEL */
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .results-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+  }
+  .results-header h2 { font-size: 12px; color: var(--text-dim); letter-spacing: 1px; }
+  .filter-input {
+    margin-left: auto;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    width: 180px;
+  }
+  .filter-input:focus { outline: none; border-color: var(--accent); }
+
+  .results-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* HOST CARD */
+  .host-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .host-card:hover { border-color: #30363d; }
+  .host-card.has-ports { border-color: #00ff8822; }
+  .host-card.has-ports:hover { border-color: #00ff8855; }
+
+  .host-header {
+    display: grid;
+    grid-template-columns: 140px 1fr auto auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    cursor: pointer;
+  }
+  .host-ip {
+    font-weight: bold;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .host-hostname {
+    color: var(--text-dim);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .host-ping {
+    color: var(--text-dim);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .host-ping b { color: var(--accent); }
+  .port-count {
+    background: #00ff881a;
+    color: var(--accent);
+    border: 1px solid #00ff8833;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .port-count.zero { background: transparent; color: var(--text-dim); border-color: transparent; }
+  .chevron {
+    color: var(--text-dim);
+    transition: transform 0.2s;
+    font-size: 10px;
+  }
+  .host-card.expanded .chevron { transform: rotate(90deg); }
+
+  .ports-list {
+    display: none;
+    border-top: 1px solid var(--border);
+    padding: 8px 14px;
+  }
+  .host-card.expanded .ports-list { display: block; }
+
+  .port-row {
+    display: grid;
+    grid-template-columns: 60px 120px 1fr;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+    font-size: 11px;
+  }
+  .port-row:last-child { border-bottom: none; }
+  .port-num { color: var(--accent); font-weight: bold; }
+  .port-service { color: var(--text-dim); }
+  .port-banner { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* STATUS BAR */
+  .status-bar {
+    border-top: 1px solid var(--border);
+    padding: 6px 16px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text-dim);
+  }
+  .status-dot.scanning { background: var(--accent); animation: pulse 1s infinite; }
+  .status-dot.done { background: var(--accent); }
+  .status-dot.error { background: var(--danger); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    gap: 12px;
+  }
+  .empty-icon { font-size: 48px; opacity: 0.3; }
+  .empty-text { font-size: 12px; letter-spacing: 1px; }
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) var(--surface);
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">NET<span>SCAN</span></div>
+  <div class="badge">v1.0</div>
+  <div class="local-ip">Twoje IP: <b id="localIp">...</b></div>
+</header>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div>
+      <div class="section-label">Tryb skanowania</div>
+      <div class="tabs">
+        <button class="tab active" onclick="setMode('host')">Pojedynczy host</button>
+        <button class="tab" onclick="setMode('network')">Siec /24</button>
+      </div>
+    </div>
+
+    <div class="input-group">
+      <label id="targetLabel">Adres IP hosta</label>
+      <input type="text" id="targetInput" placeholder="np. 192.168.1.1" />
+    </div>
+
+    <div>
+      <div class="section-label">Porty</div>
+      <div class="port-presets">
+        <button class="preset active" onclick="setPreset(this,'common')">Popularne</button>
+        <button class="preset" onclick="setPreset(this,'web')">Web</button>
+        <button class="preset" onclick="setPreset(this,'db')">Bazy danych</button>
+        <button class="preset" onclick="setPreset(this,'top100')">Top 100</button>
+        <button class="preset" onclick="setPreset(this,'custom')">Wlasne</button>
+      </div>
+      <div style="margin-top:8px">
+        <input type="text" id="portsInput" placeholder="21,22,80,443,..." />
+      </div>
+    </div>
+
+    <div class="input-group">
+      <label>Timeout (sekundy)</label>
+      <select id="timeoutSelect">
+        <option value="0.5">0.5s - szybki</option>
+        <option value="1.0" selected>1.0s - normalny</option>
+        <option value="2.0">2.0s - dokladny</option>
+        <option value="3.0">3.0s - wolny</option>
+      </select>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar-bg">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="progress-text" id="progressText">0 / 0</div>
+    </div>
+
+    <button class="btn btn-primary" id="scanBtn" onclick="startScan()">SKANUJ</button>
+    <button class="btn btn-danger" id="stopBtn" onclick="stopScan()" style="display:none">ZATRZYMAJ</button>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="stats-row" id="statsRow">
+      <div class="stat">
+        <div class="stat-val" id="statTotal">0</div>
+        <div class="stat-label">HOSTY</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="statAlive">0</div>
+        <div class="stat-label">AKTYWNE</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val danger" id="statPorts">0</div>
+        <div class="stat-label">OTWARTE PORTY</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="statTime">-</div>
+        <div class="stat-label">CZAS (s)</div>
+      </div>
+    </div>
+
+    <div class="results-header">
+      <h2>WYNIKI SKANOWANIA</h2>
+      <input type="text" class="filter-input" id="filterInput" placeholder="Filtruj IP / hostname..." oninput="filterResults()" />
+    </div>
+
+    <div class="results-body" id="resultsBody">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">⬡</div>
+        <div class="empty-text">BRAK WYNIKOW - URUCHOM SKANOWANIE</div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Gotowy</span>
+    </div>
+  </div>
+</div>
+
+<script>
+let mode = 'host';
+let scanEventSource = null;
+let allResults = [];
+let startTime = null;
+let statsTimer = null;
+
+const PORT_PRESETS = {
+  common: '21,22,23,25,53,80,110,135,139,143,443,445,3306,3389,5432,5900,6379,8080,8443,27017',
+  web:    '80,443,8080,8443,3000,4000,5000,8000,8888,9000',
+  db:     '3306,5432,1433,1521,27017,6379,9200,5984',
+  top100: '1,7,9,11,13,17,19,21,22,23,25,37,42,43,49,53,69,70,79,80,88,102,110,111,113,119,135,139,143,161,179,194,220,389,443,445,464,465,514,515,543,544,548,587,593,631,636,691,873,902,990,993,995,1080,1194,1433,1521,1720,1723,1900,2049,2082,2083,2086,2087,2095,2096,2181,3268,3269,3306,3389,4444,5432,5900,5938,6379,8080,8443,8888,9090,9200,9300,27017',
+};
+
+fetch('/api/info').then(r => r.json()).then(d => {
+  document.getElementById('localIp').textContent = d.local_ip;
+  document.getElementById('targetInput').value = d.local_ip;
+  document.getElementById('portsInput').value = PORT_PRESETS.common;
+});
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', (i===0 && m==='host') || (i===1 && m==='network'));
+  });
+  const lbl = document.getElementById('targetLabel');
+  const inp = document.getElementById('targetInput');
+  if (m === 'network') {
+    lbl.textContent = 'Siec (CIDR)';
+    fetch('/api/info').then(r=>r.json()).then(d => inp.value = d.default_network);
+  } else {
+    lbl.textContent = 'Adres IP hosta';
+    fetch('/api/info').then(r=>r.json()).then(d => inp.value = d.local_ip);
+  }
+}
+
+function setPreset(el, name) {
+  document.querySelectorAll('.preset').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  if (name === 'custom') {
+    document.getElementById('portsInput').value = '';
+    document.getElementById('portsInput').focus();
+  } else {
+    document.getElementById('portsInput').value = PORT_PRESETS[name];
+  }
+}
+
+function setStatus(state, text) {
+  document.getElementById('statusDot').className = 'status-dot ' + state;
+  document.getElementById('statusText').textContent = text;
+}
+
+function updateStats() {
+  const alive = allResults.filter(r => r.is_alive);
+  const ports = alive.reduce((s, r) => s + r.open_ports.length, 0);
+  document.getElementById('statTotal').textContent = allResults.length;
+  document.getElementById('statAlive').textContent = alive.length;
+  document.getElementById('statPorts').textContent = ports;
+  if (startTime) {
+    document.getElementById('statTime').textContent = ((Date.now() - startTime) / 1000).toFixed(1);
+  }
+}
+
+function renderHost(host) {
+  const hasports = host.open_ports && host.open_ports.length > 0;
+  const card = document.createElement('div');
+  card.className = 'host-card' + (hasports ? ' has-ports' : '');
+  card.dataset.ip = host.ip;
+  card.dataset.hostname = (host.hostname || '').toLowerCase();
+
+  const pingStr = host.ping_ms != null ? `<b>${host.ping_ms}ms</b>` : '-';
+  const portCountStr = hasports
+    ? `<span class="port-count">${host.open_ports.length} port${host.open_ports.length > 1 ? 'y' : ''}</span>`
+    : `<span class="port-count zero">brak</span>`;
+
+  const portsHtml = hasports ? host.open_ports.map(p =>
+    `<div class="port-row">
+      <span class="port-num">${p.port}</span>
+      <span class="port-service">${p.service}</span>
+      <span class="port-banner">${p.banner || ''}</span>
+    </div>`
+  ).join('') : '<div style="color:var(--text-dim);font-size:11px;padding:6px 0">Brak otwartych portow</div>';
+
+  card.innerHTML = `
+    <div class="host-header" onclick="toggleCard(this.parentElement)">
+      <span class="host-ip">${host.ip}</span>
+      <span class="host-hostname">${host.hostname || 'brak nazwy'}</span>
+      <span class="host-ping">${pingStr}</span>
+      ${portCountStr}
+      <span class="chevron">▶</span>
+    </div>
+    <div class="ports-list">${portsHtml}</div>
+  `;
+
+  if (hasports) card.querySelector('.host-header').click(); // auto-expand if ports found
+  return card;
+}
+
+function toggleCard(card) {
+  card.classList.toggle('expanded');
+}
+
+function filterResults() {
+  const q = document.getElementById('filterInput').value.toLowerCase();
+  document.querySelectorAll('.host-card').forEach(card => {
+    const match = card.dataset.ip.includes(q) || card.dataset.hostname.includes(q);
+    card.style.display = match ? '' : 'none';
+  });
+}
+
+function clearResults() {
+  allResults = [];
+  const body = document.getElementById('resultsBody');
+  body.innerHTML = '';
+  const empty = document.createElement('div');
+  empty.className = 'empty-state';
+  empty.id = 'emptyState';
+  empty.innerHTML = '<div class="empty-icon">⬡</div><div class="empty-text">BRAK WYNIKOW - URUCHOM SKANOWANIE</div>';
+  body.appendChild(empty);
+  updateStats();
+  document.getElementById('statTime').textContent = '-';
+}
+
+function startScan() {
+  const target = document.getElementById('targetInput').value.trim();
+  const ports = document.getElementById('portsInput').value.trim();
+  const timeout = document.getElementById('timeoutSelect').value;
+
+  if (!target) { alert('Podaj adres IP lub siec.'); return; }
+
+  clearResults();
+  startTime = Date.now();
+  statsTimer = setInterval(updateStats, 500);
+
+  document.getElementById('scanBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = 'block';
+
+  const empty = document.getElementById('emptyState');
+  if (empty) empty.remove();
+
+  if (mode === 'host') {
+    // Single host - simple fetch
+    setStatus('scanning', `Skanowanie ${target}...`);
+    const progressWrap = document.getElementById('progressWrap');
+    progressWrap.classList.add('visible');
+    document.getElementById('progressBar').style.width = '50%';
+    document.getElementById('progressText').textContent = 'Skanowanie...';
+
+    fetch(`/api/scan/host?ip=${encodeURIComponent(target)}&ports=${encodeURIComponent(ports)}&timeout=${timeout}`)
+      .then(r => r.json())
+      .then(host => {
+        allResults.push(host);
+        if (host.is_alive) {
+          const body = document.getElementById('resultsBody');
+          body.appendChild(renderHost(host));
+        } else {
+          const body = document.getElementById('resultsBody');
+          const msg = document.createElement('div');
+          msg.className = 'empty-state';
+          msg.innerHTML = `<div class="empty-icon">✕</div><div class="empty-text">HOST ${target} NIE ODPOWIADA</div>`;
+          body.appendChild(msg);
+        }
+        clearInterval(statsTimer);
+        updateStats();
+        document.getElementById('progressBar').style.width = '100%';
+        document.getElementById('progressText').textContent = 'Gotowe';
+        setStatus('done', `Scan zakończony - ${((Date.now()-startTime)/1000).toFixed(1)}s`);
+        scanDone();
+      })
+      .catch(e => {
+        setStatus('error', 'Blad: ' + e.message);
+        scanDone();
+      });
+
+  } else {
+    // Network scan - SSE
+    setStatus('scanning', `Skanowanie sieci ${target}...`);
+    document.getElementById('progressWrap').classList.add('visible');
+
+    const url = `/api/scan/network?network=${encodeURIComponent(target)}&ports=${encodeURIComponent(ports)}&timeout=${timeout}`;
+    scanEventSource = new EventSource(url);
+
+    scanEventSource.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (data.type === 'progress') {
+        const pct = Math.round((data.current / data.total) * 100);
+        document.getElementById('progressBar').style.width = pct + '%';
+        document.getElementById('progressText').textContent = `${data.current} / ${data.total}`;
+
+        const host = data.host;
+        if (host.is_alive) {
+          allResults.push(host);
+          const body = document.getElementById('resultsBody');
+          body.appendChild(renderHost(host));
+          updateStats();
+        }
+        setStatus('scanning', `Skanowanie... ${data.current}/${data.total} - ${host.ip}`);
+
+      } else if (data.type === 'done') {
+        clearInterval(statsTimer);
+        updateStats();
+        document.getElementById('progressText').textContent = 'Gotowe';
+        setStatus('done', `Scan zakończony - ${((Date.now()-startTime)/1000).toFixed(1)}s`);
+        scanEventSource.close();
+        scanDone();
+
+      } else if (data.type === 'error') {
+        setStatus('error', 'Blad: ' + data.message);
+        scanEventSource.close();
+        scanDone();
+      }
+    };
+
+    scanEventSource.onerror = () => {
+      setStatus('error', 'Utracono polaczenie z serwerem');
+      scanDone();
+    };
+  }
+}
+
+function stopScan() {
+  if (scanEventSource) { scanEventSource.close(); scanEventSource = null; }
+  clearInterval(statsTimer);
+  setStatus('', 'Zatrzymano');
+  scanDone();
+}
+
+function scanDone() {
+  clearInterval(statsTimer);
+  document.getElementById('scanBtn').style.display = 'block';
+  document.getElementById('stopBtn').style.display = 'none';
+  if (allResults.length === 0 && mode === 'network') {
+    const body = document.getElementById('resultsBody');
+    if (!body.querySelector('.host-card')) {
+      const msg = document.createElement('div');
+      msg.className = 'empty-state';
+      msg.innerHTML = `<div class="empty-icon">⬡</div><div class="empty-text">BRAK AKTYWNYCH HOSTOW W SIECI</div>`;
+      body.appendChild(msg);
+    }
+  }
+}
+</script>
+</body>
+</html>
